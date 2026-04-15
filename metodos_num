@@ -1,0 +1,209 @@
+import math
+from tabulate import tabulate
+
+
+def f_a(x, y):
+    """y' = x * sqrt(y)"""
+    return x * math.sqrt(abs(y))
+
+def f_b(x, y):
+    """y' = x^2 - 3y"""
+    return x**2 - 3*y
+
+def f_c(x, y):
+    """y' = -y^(3/2) + 1"""
+    return -(abs(y)**(3/2)) + 1
+
+def f_d(x, y):
+    """y' = y * tan(x)"""
+    return y * math.tan(x)
+
+def f_e(x, y):
+    """y' = x + y^2"""
+    return x + y**2
+
+ECUACIONES = {
+    "a": {"f": f_a, "x0": 1,  "y0": 4,  "xf": 10,   "desc": "y' = x√y,  y(1)=4,  evaluar y(10)"},
+    "b": {"f": f_b, "x0": 0,  "y0": 1,  "xf": 15,   "desc": "y' = x²-3y,  y(0)=1,  evaluar y(15)"},
+    "c": {"f": f_c, "x0": 0,  "y0": 10, "xf": 20,   "desc": "y' = -y^(3/2)+1,  y(0)=10,  evaluar y(20)"},
+    "d": {"f": f_d, "x0": 0,  "y0": 1,  "xf": 5,    "desc": "y' = y·tan(x),  y(0)=1,  evaluar y(5)"},
+    "e": {"f": f_e, "x0": 1,  "y0": 0,  "xf": 1.5,  "desc": "y' = x+y²,  y(1)=0,  evaluar y(1.5)"},
+}
+
+PASOS = [0.1, 0.001, 0.00001]
+
+def euler(f, x0, y0, xf, h):
+    """Método de Euler simple"""
+    n = round((xf - x0) / h)
+    datos = [{"i": 0, "x": x0, "y": y0, "f(x,y)": f(x0, y0)}]
+    x, y = x0, y0
+    for i in range(1, n + 1):
+        pendiente = f(x, y)
+        y = y + h * pendiente
+        x = x0 + i * h
+        datos.append({"i": i, "x": x, "y": y, "f(x,y)": f(x, y)})
+    return datos
+
+def euler_modificado(f, x0, y0, xf, h):
+    """Método de Euler Modificado (Heun)"""
+    n = round((xf - x0) / h)
+    datos = [{"i": 0, "x": x0, "y": y0, "f(x,y)": f(x0, y0)}]
+    x, y = x0, y0
+    for i in range(1, n + 1):
+        k1 = f(x, y)
+        y_pred = y + h * k1
+        x_new = x0 + i * h
+        k2 = f(x_new, y_pred)
+        y = y + h * (k1 + k2) / 2
+        x = x_new
+        datos.append({"i": i, "x": x, "y": y, "f(x,y)": f(x, y)})
+    return datos
+
+def runge_kutta_4(f, x0, y0, xf, h):
+    """Método de Runge-Kutta de 4to orden"""
+    n = round((xf - x0) / h)
+    datos = [{"i": 0, "x": x0, "y": y0, "k1": "-", "k2": "-", "k3": "-", "k4": "-"}]
+    x, y = x0, y0
+    for i in range(1, n + 1):
+        k1 = h * f(x, y)
+        k2 = h * f(x + h/2, y + k1/2)
+        k3 = h * f(x + h/2, y + k2/2)
+        k4 = h * f(x + h, y + k3)
+        y = y + (k1 + 2*k2 + 2*k3 + k4) / 6
+        x = x0 + i * h
+        datos.append({"i": i, "x": x, "y": y, "k1": k1, "k2": k2, "k3": k3, "k4": k4})
+    return datos
+
+
+def mostrar_tabla(datos, metodo, max_filas=50):
+    """Muestra la tabla de resultados de forma organizada.
+       Si hay muchas filas, muestra las primeras, intermedias y últimas."""
+    n = len(datos)
+    if n <= max_filas:
+        filas = datos
+    else:
+        mitad = n // 2
+        filas = datos[:10]
+        filas.append({k: "..." for k in datos[0]})
+        filas += datos[mitad-2:mitad+3]
+        filas.append({k: "..." for k in datos[0]})
+        filas += datos[-10:]
+
+    if metodo == "Runge-Kutta 4to Orden":
+        headers = ["i", "x", "y", "k1", "k2", "k3", "k4"]
+    else:
+        headers = ["i", "x", "y", "f(x,y)"]
+
+    tabla = []
+    for fila in filas:
+        row = []
+        for h in headers:
+            val = fila.get(h, "")
+            if isinstance(val, float):
+                row.append(f"{val:.10f}")
+            else:
+                row.append(val)
+        tabla.append(row)
+
+    print(tabulate(tabla, headers=headers, tablefmt="fancy_grid", stralign="right"))
+    print(f"  Total de iteraciones: {n - 1}")
+    ultimo = datos[-1]
+    print(f"  ► Resultado final: y({ultimo['x']:.6f}) = {ultimo['y']:.10f}\n")
+
+def ejecutar_metodo(nombre, metodo_func, f, x0, y0, xf, h):
+    """Ejecuta un método y muestra sus resultados"""
+    print(f"\n{'─'*70}")
+    print(f"  MÉTODO: {nombre}  |  h = {h}")
+    print(f"{'─'*70}")
+    try:
+        datos = metodo_func(f, x0, y0, xf, h)
+        mostrar_tabla(datos, nombre)
+    except Exception as e:
+        print(f"  ⚠ Error durante el cálculo: {e}\n")
+
+def menu_principal():
+    """Menú interactivo principal"""
+    while True:
+        print("\n" + "═"*70)
+        print("  RESOLUCIÓN DE ECUACIONES DIFERENCIALES - MÉTODOS NUMÉRICOS")
+        print("═"*70)
+        print("\n  Ecuaciones disponibles:")
+        for clave, ec in ECUACIONES.items():
+            print(f"    {clave}) {ec['desc']}")
+        print("\n    0) Salir")
+
+        opcion = input("\n  Seleccione una ecuación (a-e) o 0 para salir: ").strip().lower()
+        if opcion == "0":
+            print("\n  ¡Hasta luego!\n")
+            break
+        if opcion not in ECUACIONES:
+            print("  ⚠ Opción no válida. Intente de nuevo.")
+            continue
+
+        ec = ECUACIONES[opcion]
+
+        print("\n  Tamaños de paso disponibles:")
+        print("    1) h = 0.1")
+        print("    2) h = 0.001")
+        print("    3) h = 0.00001")
+        print("    4) Todos los tamaños de paso")
+
+        paso_op = input("\n  Seleccione tamaño de paso (1-4): ").strip()
+        if paso_op == "1":
+            pasos = [0.1]
+        elif paso_op == "2":
+            pasos = [0.001]
+        elif paso_op == "3":
+            pasos = [0.00001]
+        elif paso_op == "4":
+            pasos = PASOS
+        else:
+            print("  ⚠ Opción no válida. Usando h=0.1 por defecto.")
+            pasos = [0.1]
+
+        print("\n  Métodos disponibles:")
+        print("    1) Euler")
+        print("    2) Euler Modificado")
+        print("    3) Runge-Kutta 4to Orden")
+        print("    4) Todos los métodos")
+
+        met_op = input("\n  Seleccione método (1-4): ").strip()
+        metodos = []
+        if met_op == "1":
+            metodos = [("Euler", euler)]
+        elif met_op == "2":
+            metodos = [("Euler Modificado", euler_modificado)]
+        elif met_op == "3":
+            metodos = [("Runge-Kutta 4to Orden", runge_kutta_4)]
+        elif met_op == "4":
+            metodos = [("Euler", euler), ("Euler Modificado", euler_modificado), ("Runge-Kutta 4to Orden", runge_kutta_4)]
+        else:
+            print("  ⚠ Opción no válida. Usando todos los métodos.")
+            metodos = [("Euler", euler), ("Euler Modificado", euler_modificado), ("Runge-Kutta 4to Orden", runge_kutta_4)]
+
+        print("\n" + "█"*70)
+        print(f"  ECUACIÓN {opcion.upper()}: {ec['desc']}")
+        print("█"*70)
+
+        resumen = []
+
+        for h in pasos:
+            for nombre, func in metodos:
+                ejecutar_metodo(nombre, func, ec["f"], ec["x0"], ec["y0"], ec["xf"], h)
+                try:
+                    datos = func(ec["f"], ec["x0"], ec["y0"], ec["xf"], h)
+                    resumen.append([nombre, h, f"{datos[-1]['y']:.10f}"])
+                except Exception:
+                    resumen.append([nombre, h, "Error"])
+
+        if len(resumen) > 1:
+            print("\n" + "═"*70)
+            print("  TABLA RESUMEN COMPARATIVA")
+            print("═"*70)
+            print(tabulate(resumen, headers=["Método", "h", f"y({ec['xf']})"],
+                           tablefmt="fancy_grid", stralign="right"))
+
+        input("\n  Presione Enter para continuar...")
+
+if __name__ == "__main__":
+    menu_principal()
